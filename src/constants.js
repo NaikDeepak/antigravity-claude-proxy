@@ -46,6 +46,14 @@ export const ANTIGRAVITY_ENDPOINT_FALLBACKS = [
     ANTIGRAVITY_ENDPOINT_PROD
 ];
 
+// Pollinations AI Configuration
+export const POLLINATIONS_ENDPOINT = 'https://gen.pollinations.ai/v1/chat/completions';
+export const POLLINATIONS_DEFAULT_MODEL = 'deepseek-v3'; // Best free coding model
+export const POLLINATIONS_MAX_TOKENS = 4096;
+export const POLLINATIONS_THINKING_BUDGET = 1024;
+export const POLLINATIONS_TIMEOUT_MS = 300000; // 5 minutes
+
+
 // Required headers for Antigravity API requests
 export const ANTIGRAVITY_HEADERS = {
     'User-Agent': getPlatformUserAgent(),

@@ -141,6 +141,93 @@ curl "http://localhost:8080/account-limits?format=table"
 
 ---
 
+## Alternative Backend: Pollinations AI
+
+The proxy now supports **Pollinations AI** as an alternative backend to Antigravity Cloud Code. This allows you to use GPT models with reasoning capabilities.
+
+### Setup Pollinations Backend
+
+1. **Get your Pollinations API key** from [Pollinations AI](https://pollinations.ai)
+
+2. **Configure the proxy** using one of these methods:
+
+   **Option A: Environment Variables (Recommended)**
+   ```bash
+   export POLLINATIONS_ENABLED=true
+   export POLLINATIONS_API_KEY="your-api-key-here"
+   ```
+
+   **Option B: Configuration File**
+   
+   Create or edit `~/.config/antigravity-proxy/config.json`:
+   ```json
+   {
+     "pollinationsEnabled": true,
+     "pollinationsApiKey": "your-api-key-here",
+     "pollinationsDefaultModel": "gpt-5.2-reasoning",
+     "pollinationsMaxTokens": 4096,
+     "pollinationsThinkingBudget": 1024
+   }
+   ```
+
+3. **Start the proxy**:
+   ```bash
+   antigravity-claude-proxy start
+   ```
+
+### Switching Between Backends
+
+To switch between Antigravity and Pollinations:
+
+```bash
+# Use Pollinations
+export POLLINATIONS_ENABLED=true
+antigravity-claude-proxy start
+
+# Use Antigravity (default)
+export POLLINATIONS_ENABLED=false
+antigravity-claude-proxy start
+```
+
+### Available Pollinations Models
+
+When Pollinations is enabled, you can use:
+- `gpt-5.2-reasoning` - GPT-5.2 with reasoning/thinking capabilities (default)
+- `gpt-4` - Standard GPT-4 model
+
+### Model Configuration Examples
+
+**Using GPT-5.2 with Claude Code:**
+
+Edit `~/.claude/settings.json`:
+```json
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "test",
+    "ANTHROPIC_BASE_URL": "http://localhost:8080",
+    "ANTHROPIC_MODEL": "gpt-5.2-reasoning",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "gpt-5.2-reasoning",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "gpt-5.2-reasoning",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "gpt-4",
+    "ENABLE_EXPERIMENTAL_MCP_CLI": "true"
+  }
+}
+```
+
+**Testing the Pollinations backend:**
+```bash
+curl -X POST http://localhost:8080/v1/messages \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-5.2-reasoning",
+    "messages": [{"role": "user", "content": "Explain quantum computing"}],
+    "max_tokens": 1000,
+    "thinking": {"type": "enabled", "budget_tokens": 512}
+  }'
+```
+
+---
+
 ## Using with Claude Code CLI
 
 ### Configure Claude Code

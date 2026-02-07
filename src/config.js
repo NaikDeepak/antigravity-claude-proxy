@@ -47,7 +47,14 @@ const DEFAULT_CONFIG = {
             criticalThreshold: 0.05,  // 5% - exclude from candidates
             staleMs: 300000           // 5 min - max age of quota data to trust
         }
-    }
+    },
+    // Pollinations AI Configuration
+    pollinationsEnabled: false,
+    pollinationsApiKey: '',
+    pollinationsEndpoint: 'https://gen.pollinations.ai/v1/chat/completions',
+    pollinationsDefaultModel: 'gpt-5.2-reasoning',
+    pollinationsMaxTokens: 4096,
+    pollinationsThinkingBudget: 1024
 };
 
 // Config locations
@@ -77,13 +84,13 @@ function loadConfig() {
             const userConfig = JSON.parse(fileContent);
             config = { ...DEFAULT_CONFIG, ...userConfig };
         } else {
-             // Try looking in current dir for config.json as fallback
-             const localConfigPath = path.resolve('config.json');
-             if (fs.existsSync(localConfigPath)) {
-                 const fileContent = fs.readFileSync(localConfigPath, 'utf8');
-                 const userConfig = JSON.parse(fileContent);
-                 config = { ...DEFAULT_CONFIG, ...userConfig };
-             }
+            // Try looking in current dir for config.json as fallback
+            const localConfigPath = path.resolve('config.json');
+            if (fs.existsSync(localConfigPath)) {
+                const fileContent = fs.readFileSync(localConfigPath, 'utf8');
+                const userConfig = JSON.parse(fileContent);
+                config = { ...DEFAULT_CONFIG, ...userConfig };
+            }
         }
 
         // Environment overrides
@@ -91,6 +98,12 @@ function loadConfig() {
         if (process.env.WEBUI_PASSWORD) config.webuiPassword = process.env.WEBUI_PASSWORD;
         if (process.env.DEBUG === 'true') config.debug = true;
         if (process.env.DEV_MODE === 'true') config.devMode = true;
+
+        // Pollinations environment overrides
+        if (process.env.POLLINATIONS_ENABLED === 'true') config.pollinationsEnabled = true;
+        if (process.env.POLLINATIONS_ENABLED === 'false') config.pollinationsEnabled = false;
+        if (process.env.POLLINATIONS_API_KEY) config.pollinationsApiKey = process.env.POLLINATIONS_API_KEY;
+        if (process.env.POLLINATIONS_ENDPOINT) config.pollinationsEndpoint = process.env.POLLINATIONS_ENDPOINT;
 
         // Backward compat: debug implies devMode
         if (config.debug && !config.devMode) config.devMode = true;
@@ -110,6 +123,7 @@ export function getPublicConfig() {
     // Redact sensitive values
     if (publicConfig.webuiPassword) publicConfig.webuiPassword = '********';
     if (publicConfig.apiKey) publicConfig.apiKey = '********';
+    if (publicConfig.pollinationsApiKey) publicConfig.pollinationsApiKey = '********';
 
     return publicConfig;
 }

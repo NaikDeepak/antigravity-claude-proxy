@@ -9,6 +9,7 @@ import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { sendMessage, sendMessageStream, listModels, getModelQuotas, getSubscriptionTier, isValidModel } from './cloudcode/index.js';
+import * as PollinationsAPI from './pollinations/index.js';
 import { mountWebUI } from './webui/index.js';
 import { config } from './config.js';
 
@@ -641,6 +642,14 @@ app.post('/refresh-token', async (req, res) => {
  */
 app.get('/v1/models', async (req, res) => {
     try {
+        // Check if Pollinations is enabled
+        if (config.pollinationsEnabled) {
+            logger.info('[API] Using Pollinations backend for model listing');
+            const models = await PollinationsAPI.listModels();
+            return res.json(models);
+        }
+
+        // Use Antigravity backend
         await ensureInitialized();
         const { account } = accountManager.selectAccount();
         if (!account) {
@@ -720,15 +729,17 @@ app.post('/v1/messages', async (req, res) => {
 
         const modelId = requestedModel;
 
-        // Validate model ID before processing
-        const { account: validationAccount } = accountManager.selectAccount();
-        if (validationAccount) {
-            const token = await accountManager.getTokenForAccount(validationAccount);
-            const projectId = validationAccount.subscription?.projectId || null;
-            const valid = await isValidModel(modelId, token, projectId);
+        // Validate model ID before processing (skip if using Pollinations backend)
+        if (!config.pollinationsEnabled) {
+            const { account: validationAccount } = accountManager.selectAccount();
+            if (validationAccount) {
+                const token = await accountManager.getTokenForAccount(validationAccount);
+                const projectId = validationAccount.subscription?.projectId || null;
+                const valid = await isValidModel(modelId, token, projectId);
 
-            if (!valid) {
-                throw new Error(`invalid_request_error: Invalid model: ${modelId}. Use /v1/models to see available models.`);
+                if (!valid) {
+                    throw new Error(`invalid_request_error: Invalid model: ${modelId}. Use /v1/models to see available models.`);
+                }
             }
         }
 
@@ -772,6 +783,73 @@ app.post('/v1/messages', async (req, res) => {
 
         logger.info(`[API] Request for model: ${request.model}, stream: ${!!stream}`);
 
+        // Check if Pollinations is enabled
+        if (config.pollinationsEnabled) {
+            logger.info('[API] Using Pollinations backend');
+
+            if (stream) {
+                // Handle Pollinations streaming
+                try {
+                    const generator = PollinationsAPI.sendMessageStream(request);
+                    const firstResult = await generator.next();
+
+                    // Send headers after first successful chunk
+                    res.status(200);
+                    res.setHeader('Content-Type', 'text/event-stream');
+                    res.setHeader('Cache-Control', 'no-cache');
+                    res.setHeader('Connection', 'keep-alive');
+                    res.setHeader('X-Accel-Buffering', 'no');
+                    res.flushHeaders();
+
+                    if (!firstResult.done) {
+                        res.write(`event: ${firstResult.value.type}\ndata: ${JSON.stringify(firstResult.value)}\n\n`);
+                        if (res.flush) res.flush();
+                    }
+
+                    for await (const event of generator) {
+                        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+                        if (res.flush) res.flush();
+                    }
+
+                    res.end();
+                } catch (error) {
+                    if (!res.headersSent) {
+                        logger.error('[API] Pollinations stream error:', error);
+                        const { errorType, statusCode, errorMessage } = parseError(error);
+                        return res.status(statusCode).json({
+                            type: 'error',
+                            error: {
+                                type: errorType,
+                                message: errorMessage
+                            }
+                        });
+                    }
+                    logger.error('[API] Pollinations mid-stream error:', error);
+                    res.end();
+                }
+                return;
+            } else {
+                // Handle Pollinations non-streaming
+                try {
+                    const response = await PollinationsAPI.sendMessage(request);
+                    return res.json(response);
+                } catch (error) {
+                    logger.error('[API] Pollinations error:', error);
+                    const { errorType, statusCode, errorMessage } = parseError(error);
+                    return res.status(statusCode).json({
+                        type: 'error',
+                        error: {
+                            type: errorType,
+                            message: errorMessage
+                        }
+                    });
+                }
+            }
+        }
+
+        // Use Antigravity backend (existing logic)
+        logger.info('[API] Using Antigravity backend');
+
         // Debug: Log message structure to diagnose tool_use/tool_result ordering
         if (logger.isDebugEnabled) {
             logger.debug('[API] Message structure:');
@@ -791,7 +869,7 @@ app.post('/v1/messages', async (req, res) => {
             try {
                 // Initialize the generator
                 const generator = sendMessageStream(request, accountManager, FALLBACK_ENABLED);
-                
+
                 // BUFFERING STRATEGY:
                 // Pull the first event *before* sending headers. 
                 // If this throws, we can safely send a 4xx/5xx error JSON.
@@ -816,7 +894,7 @@ app.post('/v1/messages', async (req, res) => {
                     res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
                     if (res.flush) res.flush();
                 }
-                
+
                 res.end();
 
             } catch (error) {
@@ -824,7 +902,7 @@ app.post('/v1/messages', async (req, res) => {
                 if (!res.headersSent) {
                     logger.error('[API] Initial stream error:', error);
                     const { errorType, statusCode, errorMessage } = parseError(error);
-                    
+
                     return res.status(statusCode).json({
                         type: 'error',
                         error: {
@@ -833,7 +911,7 @@ app.post('/v1/messages', async (req, res) => {
                         }
                     });
                 }
-                
+
                 // If headers were already sent (should only happen if error occurs mid-stream),
                 // we have to fallback to SSE error event
                 logger.error('[API] Mid-stream error:', error);

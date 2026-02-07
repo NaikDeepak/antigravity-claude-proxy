@@ -1117,6 +1117,62 @@
                         </div>
                     </div>
 
+                    <!-- 🌸 Pollinations AI Backend -->
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2 mb-1 px-1">
+                            <span class="text-[10px] uppercase text-gray-500 font-bold tracking-widest">Pollinations AI Backend</span>
+                            <div class="h-px flex-1 bg-space-border/30"></div>
+                        </div>
+
+                        <!-- Enable Pollinations -->
+                        <div class="form-control view-card border-space-border/50 hover:border-neon-cyan/50"
+                            :class="serverConfig.pollinationsEnabled ? 'border-neon-cyan/50 bg-neon-cyan/5' : ''">
+                            <div class="flex items-center justify-between">
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-sm font-medium text-gray-200"
+                                        :class="serverConfig.pollinationsEnabled ? 'text-neon-cyan' : ''">Enable Pollinations AI</span>
+                                    <span class="text-[11px] text-gray-500">Use Pollinations AI as alternative backend (GPT models with reasoning)</span>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" class="sr-only peer"
+                                        :checked="serverConfig.pollinationsEnabled === true"
+                                        @change="togglePollinationsEnabled($el.checked)" aria-label="Enable Pollinations toggle">
+                                    <div
+                                        class="w-9 h-5 bg-space-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-gray-600 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-neon-cyan peer-checked:after:bg-white">
+                                    </div>
+                                </label>
+                            </div>
+
+                            <!-- Pollinations API Key (nested under Enable toggle) -->
+                            <div x-show="serverConfig.pollinationsEnabled" x-transition class="mt-3 pt-3 border-t border-neon-cyan/20">
+                                <div class="form-control">
+                                    <label class="label pt-0">
+                                        <span class="label-text text-gray-400 text-xs">Pollinations API Key</span>
+                                        <span class="label-text-alt text-[10px] text-gray-600 font-mono">POLLINATIONS_API_KEY</span>
+                                    </label>
+                                    <div class="flex gap-2">
+                                        <input type="password" 
+                                            :value="serverConfig.pollinationsApiKey || ''"
+                                            @input="updatePollinationsApiKey($event.target.value)"
+                                            placeholder="sk_..."
+                                            class="input input-sm input-bordered bg-space-800 border-space-border text-white w-full font-mono"
+                                            aria-label="Pollinations API key">
+                                        <button 
+                                            class="btn btn-sm btn-ghost text-gray-400 hover:text-white"
+                                            @click="$event.target.previousElementSibling.type = $event.target.previousElementSibling.type === 'password' ? 'text' : 'password'"
+                                            title="Toggle visibility">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <span class="text-[10px] text-gray-600 mt-1">Get your API key from <a href="https://pollinations.ai" target="_blank" class="text-neon-cyan hover:underline">pollinations.ai</a></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Token Cache -->
                     <div class="form-control view-card border-space-border/50 hover:border-neon-green/50">
                         <div class="flex items-center justify-between">

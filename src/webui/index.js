@@ -457,7 +457,7 @@ export function mountWebUI(app, dirname, accountManager) {
      */
     app.post('/api/config', (req, res) => {
         try {
-            const { debug, devMode, logLevel, maxRetries, retryBaseMs, retryMaxMs, persistTokenCache, defaultCooldownMs, maxWaitBeforeErrorMs, maxAccounts, globalQuotaThreshold, accountSelection, rateLimitDedupWindowMs, maxConsecutiveFailures, extendedCooldownMs, maxCapacityRetries } = req.body;
+            const { debug, devMode, logLevel, maxRetries, retryBaseMs, retryMaxMs, persistTokenCache, defaultCooldownMs, maxWaitBeforeErrorMs, maxAccounts, globalQuotaThreshold, accountSelection, rateLimitDedupWindowMs, maxConsecutiveFailures, extendedCooldownMs, maxCapacityRetries, pollinationsEnabled, pollinationsApiKey } = req.body;
 
             // Only allow updating specific fields (security)
             const updates = {};
@@ -519,6 +519,13 @@ export function mountWebUI(app, dirname, accountManager) {
                         strategy: accountSelection.strategy
                     };
                 }
+            }
+            // Pollinations AI configuration
+            if (typeof pollinationsEnabled === 'boolean') {
+                updates.pollinationsEnabled = pollinationsEnabled;
+            }
+            if (typeof pollinationsApiKey === 'string') {
+                updates.pollinationsApiKey = pollinationsApiKey;
             }
 
             if (Object.keys(updates).length === 0) {

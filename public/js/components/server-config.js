@@ -169,6 +169,80 @@ window.Components.serverConfig = () => ({
         }
     },
 
+    // Toggle Pollinations Enabled with instant save
+    async togglePollinationsEnabled(enabled) {
+        const store = Alpine.store('global');
+
+        // Optimistic update
+        const previousValue = this.serverConfig.pollinationsEnabled;
+        this.serverConfig.pollinationsEnabled = enabled;
+
+        try {
+            const { response, newPassword } = await window.utils.request('/api/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pollinationsEnabled: enabled })
+            }, store.webuiPassword);
+
+            if (newPassword) store.webuiPassword = newPassword;
+
+            const data = await response.json();
+            if (data.status === 'ok') {
+                const status = enabled ? store.t('enabledStatus') : store.t('disabledStatus');
+                store.showToast(`Pollinations AI ${status}`, 'success');
+                await this.fetchServerConfig(); // Confirm server state
+            } else {
+                throw new Error(data.error || 'Failed to update Pollinations setting');
+            }
+        } catch (e) {
+            // Rollback on error
+            this.serverConfig.pollinationsEnabled = previousValue;
+            store.showToast('Failed to update Pollinations setting: ' + e.message, 'error');
+        }
+    },
+
+    // Update Pollinations API Key with debounce
+    updatePollinationsApiKey(value) {
+        const store = Alpine.store('global');
+        const fieldName = 'pollinationsApiKey';
+
+        // Clear existing timer
+        if (this.debounceTimers[fieldName]) {
+            clearTimeout(this.debounceTimers[fieldName]);
+        }
+
+        // Optimistic update
+        const previousValue = this.serverConfig[fieldName];
+        this.serverConfig[fieldName] = value;
+
+        // Set new timer
+        this.debounceTimers[fieldName] = setTimeout(async () => {
+            try {
+                const payload = { pollinationsApiKey: value };
+
+                const { response, newPassword } = await window.utils.request('/api/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }, store.webuiPassword);
+
+                if (newPassword) store.webuiPassword = newPassword;
+
+                const data = await response.json();
+                if (data.status === 'ok') {
+                    store.showToast('Pollinations API Key updated', 'success');
+                    await this.fetchServerConfig(); // Confirm server state
+                } else {
+                    throw new Error(data.error || 'Failed to update API key');
+                }
+            } catch (e) {
+                // Rollback on error
+                this.serverConfig[fieldName] = previousValue;
+                store.showToast('Failed to update Pollinations API Key: ' + e.message, 'error');
+            }
+        }, window.AppConstants.INTERVALS.CONFIG_DEBOUNCE);
+    },
+
     // Generic debounced save method for numeric configs with validation
     async saveConfigField(fieldName, value, displayName, validator = null) {
         const store = Alpine.store('global');
